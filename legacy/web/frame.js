@@ -5,7 +5,6 @@
     if (window.__ttBluetoothKeyboard) return;
     window.__ttBluetoothKeyboard = true;
 
-    var dispatching = false;
     var named = {
         Semicolon: [';', ':'], Comma: [',', '<'], Period: ['.', '>'], Slash: ['/', '?'],
         Backslash: ['\\', '|'], BracketLeft: ['[', '{'], BracketRight: [']', '}'],
@@ -74,50 +73,31 @@
     function virtualKey(character) {
         var wanted = String(character).toUpperCase();
         var keys = document.querySelectorAll('yt-keyboard-key');
-        for (var index = 0; index < keys.length; index++) if (label(keys[index]) === wanted) return keys[index];
+        for (var index = 0; index < keys.length; index++) {
+            var text = keys[index].textContent || '';
+            // The space tile is whitespace-only; label() intentionally removes
+            // whitespace for the other keyboard tiles.
+            if (character === ' ' && /^\s+$/.test(text)) return keys[index];
+            if (label(keys[index]) === wanted) return keys[index];
+        }
         return null;
     }
     function keyboardReady() {
         return !!(document.querySelector('ytlr-search-text-box') && document.querySelector('yt-keyboard-key'));
     }
-    var opening = false;
-    function openSearch(done) {
-        if (keyboardReady()) { done(true); return; }
-        if (opening) { setTimeout(function () { openSearch(done); }, 100); return; }
-        opening = true;
-        var candidates = document.querySelectorAll('ytlr-search-button,[aria-label="Search"],[title="Search"]');
-        for (var index = 0; index < candidates.length; index++) {
-            var rect = candidates[index].getBoundingClientRect();
-            if (rect.width && rect.height) { press(candidates[index]); break; }
-        }
-        var tries = 0;
-        function wait() {
-            if (keyboardReady()) { opening = false; done(true); return; }
-            if (++tries >= 30) { opening = false; done(false); return; }
-            setTimeout(wait, 100);
-        }
-        wait();
-    }
     var queue = [], busy = false;
     function process() {
         if (!queue.length) { busy = false; return; }
         if (!keyboardReady()) {
-            openSearch(function (ready) { if (ready) process(); else { queue = []; busy = false; } });
+            queue = []; busy = false;
             return;
         }
         var character = queue.shift();
         var key = virtualKey(character);
         if (key) { press(key); setTimeout(process, 25); return; }
-        var letters = /^[A-Za-z]$/.test(character);
-        var keys = document.querySelectorAll('yt-keyboard-key');
-        var modeKey = null;
-        for (var index = 0; index < keys.length; index++) {
-            var mode = label(keys[index]);
-            if (letters ? mode === 'ABC' || mode === 'ABCD' : mode === '&123' || mode === '123') { modeKey = keys[index]; break; }
-        }
-        if (!modeKey) { setTimeout(process, 25); return; }
-        press(modeKey);
-        setTimeout(function () { var switched = virtualKey(character); if (switched) press(switched); setTimeout(process, 75); }, 100);
+        // Do not guess the language or layout-specific keyboard-mode control.
+        // Users can switch a localized virtual keyboard with the remote.
+        setTimeout(process, 25);
     }
     function enqueue(character) { queue.push(character); if (!busy) { busy = true; process(); } }
     function virtualBackspace() {
@@ -128,7 +108,9 @@
         }
     }
     function handle(event) {
-        if (dispatching || event._ttClean) return;
+        // Outside an already-open search keyboard, every key must retain its
+        // normal YouTube/remote behavior (seeking, overlays and diagnostics).
+        if (!keyboardReady()) return;
         var code = event.keyCode || event.which;
         if (code === 10009 || code === 27 || code === 13 || (code >= 37 && code <= 40) || (code >= 403 && code <= 406) || code === 447 || code === 448 || code === 449) return;
         if (code === 8 || code === 46 || event.keyIdentifier === 'U+0008' || event.keyIdentifier === 'Delete' || event.key === 'Delete') {
@@ -142,8 +124,6 @@
         if (event.type === 'keydown') enqueue(character);
     }
     window.addEventListener('keydown', handle, true);
-    window.addEventListener('keypress', handle, true);
-    window.addEventListener('keyup', handle, true);
 })();
 
 (function () {

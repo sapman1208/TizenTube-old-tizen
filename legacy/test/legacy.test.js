@@ -10,6 +10,39 @@ const Logger = require('../web/logger');
 const proxy = require('../proxy');
 const { createServer } = require('../service');
 
+test('Bluetooth keyboard routing only intercepts an open search keyboard and accepts Space', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, '../web/frame.js'), 'utf8');
+    const keyboard = source.slice(0, source.indexOf('\n\n(function () {', 1));
+    const listeners = {}, presses = { letter: 0, space: 0 };
+    const letter = { textContent: 'A', dispatchEvent(event) { if (event.type === 'click') presses.letter++; } };
+    const space = { textContent: ' ', dispatchEvent(event) { if (event.type === 'click') presses.space++; } };
+    let searchOpen = false;
+    const window = { addEventListener(type, handler) { listeners[type] = handler; } };
+    const document = {
+        querySelector(selector) { return searchOpen && (selector === 'ytlr-search-text-box' || selector === 'yt-keyboard-key') ? {} : null; },
+        querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? [letter, space] : []; },
+        createEvent() { return { initMouseEvent(type) { this.type = type; } }; }
+    };
+    vm.runInNewContext(keyboard, { window, document, setTimeout(fn) { fn(); return 0; } });
+    function event(identifier, key) {
+        return { type: 'keydown', keyIdentifier: identifier, key, keyCode: 0, which: 0,
+            preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+    }
+    const outside = event('U+0061', 'a');
+    listeners.keydown(outside);
+    assert.equal(outside.prevented, undefined, 'Keys outside Search must retain remote and feature shortcuts');
+    assert.equal(presses.letter, 0);
+    searchOpen = true;
+    const letterEvent = event('U+0061', 'a');
+    listeners.keydown(letterEvent);
+    assert.equal(letterEvent.prevented, true);
+    assert.equal(presses.letter, 1);
+    const spaceEvent = event('Space', ' ');
+    listeners.keydown(spaceEvent);
+    assert.equal(spaceEvent.prevented, true);
+    assert.equal(presses.space, 1, 'Whitespace-only virtual Space key must be selectable');
+});
+
 test('legacy constructor helper uses native copying for full byte views and retains generic copies', async () => {
     const { legacyByteArrayCopy } = await import('../../mods/rollup.legacy.config.js');
     const file = path.resolve(__dirname, '../../mods/node_modules/core-js/internals/array-from-constructor-and-list.js');

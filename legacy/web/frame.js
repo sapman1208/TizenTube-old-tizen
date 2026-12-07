@@ -27,6 +27,37 @@
         '`': 192, '~': 192, '[': 219, '{': 219, '\\': 220, '|': 220,
         ']': 221, '}': 221, "'": 222, '"': 222, ' ': 32
     };
+    var pendingSix = 0;
+
+    function goYouTubeHome() {
+        try {
+            if (!window._yttv) return;
+            for (var key in window._yttv) {
+                var entry = window._yttv[key];
+                if (entry && entry.instance && typeof entry.instance.resolveCommand === 'function') {
+                    entry.instance.resolveCommand({ browseEndpoint: { browseId: 'FEwhat_to_watch' } });
+                    return;
+                }
+            }
+        } catch (ignore) {}
+    }
+    function mediaVideo() {
+        return document.querySelector('video');
+    }
+    function toggleMediaMute() {
+        try {
+            var video = mediaVideo();
+            if (video) video.muted = !video.muted;
+        } catch (ignore) {}
+    }
+    function changeMediaVolume(up) {
+        try {
+            var video = mediaVideo();
+            if (!video) return;
+            video.muted = false;
+            video.volume = Math.max(0, Math.min(1, video.volume + (up ? 0.05 : -0.05)));
+        } catch (ignore) {}
+    }
 
     function isHex(value) { return value.length === 4 && /^[0-9a-f]+$/i.test(value); }
     function decode(event) {
@@ -163,10 +194,42 @@
     }
     function handle(event) {
         if (event._ttClean) return;
+        var code = event.keyCode || event.which;
+        if (code === 36 || code === 10071 || event.keyIdentifier === 'Home' || event.keyIdentifier === 'XF86Home' || event.key === 'Home' || event.key === 'XF86Home') {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (event.type === 'keydown') goYouTubeHome();
+            return;
+        }
+        // Dedicated USB media controls are reported as generic Keycode events
+        // on this Samsung browser, independently of the search keyboard.
+        if (event.keyIdentifier === 'Keycode-121') {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (event.type === 'keydown') toggleMediaMute();
+            return;
+        }
+        if (event.keyIdentifier === 'Keycode-122') {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (event.type === 'keydown') changeMediaVolume(false);
+            return;
+        }
+        if (event.keyIdentifier === 'Keycode-123') {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (event.type === 'keydown') changeMediaVolume(true);
+            return;
+        }
+        // This old WebKit reports Shift+6 as plain 6 on keydown but supplies
+        // the real caret character in keypress. Delay only this ambiguous key.
+        if (event.type === 'keypress') {
+            if (pendingSix && (event.keyIdentifier === 'asciicircum' || event.key === 'asciicircum' || (code === 54 && event.shiftKey))) {
+                clearTimeout(pendingSix); pendingSix = 0;
+                event.preventDefault(); event.stopImmediatePropagation();
+                enqueue('^');
+            }
+            return;
+        }
         // Outside an already-open search keyboard, every key must retain its
         // normal YouTube/remote behavior (seeking, overlays and diagnostics).
         if (!keyboardReady()) return;
-        var code = event.keyCode || event.which;
         if (code === 10009 || code === 27 || code === 13 || (code >= 37 && code <= 40) || (code >= 403 && code <= 406) || code === 447 || code === 448 || code === 449) return;
         // Samsung maps keypad Multiply to the same native shortcut as `j`.
         // YouTube has no compatible `*` search tile, so deliberately ignore it.
@@ -182,9 +245,14 @@
         var character = decode(event);
         if (character === null) return;
         event.preventDefault(); event.stopImmediatePropagation();
+        if (event.type === 'keydown' && code === 54 && character === '6') {
+            pendingSix = setTimeout(function () { pendingSix = 0; enqueue('6'); }, 35);
+            return;
+        }
         if (event.type === 'keydown') enqueue(character);
     }
     window.addEventListener('keydown', handle, true);
+    window.addEventListener('keypress', handle, true);
 })();
 
 (function () {

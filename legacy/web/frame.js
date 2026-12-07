@@ -81,22 +81,6 @@
         event.keyCode = code; event.which = code;
         target.dispatchEvent(event);
     }
-    function applySearchCharacter(character) {
-        try {
-            var box = document.querySelector('ytlr-search-text-box');
-            if (!box || !window._yttv) return false;
-            var current = (box.innerText || box.textContent || '').replace(/\s+/g, ' ').trim();
-            if (current.toLowerCase() === 'search') current = '';
-            for (var key in window._yttv) {
-                var entry = window._yttv[key];
-                if (entry && entry.instance && typeof entry.instance.resolveCommand === 'function') {
-                    entry.instance.resolveCommand({ searchEndpoint: { query: current + character } });
-                    return true;
-                }
-            }
-        } catch (ignore) {}
-        return false;
-    }
     function label(element) { return (element.textContent || '').replace(/\s+/g, '').toUpperCase(); }
     function visible(element) {
         if (!element || !element.getBoundingClientRect) return true;
@@ -153,14 +137,14 @@
             press(switchKey);
             setTimeout(function () {
                 var switched = virtualKey(character);
-                if (switched) press(switched); else if (!applySearchCharacter(character)) emitClean(character);
+                if (switched) press(switched); else emitClean(character);
                 setTimeout(process, 50);
             }, 100);
             return;
         }
         // Symbols absent from all visible layouts are passed to YouTube once
         // rather than silently dropping the character.
-        if (!applySearchCharacter(character)) emitClean(character);
+        emitClean(character);
         setTimeout(process, 25);
     }
     function enqueue(character) { queue.push(character); if (!busy) { busy = true; process(); } }

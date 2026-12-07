@@ -34,6 +34,11 @@
         var code = event.keyCode || event.which;
         if (typeof identifier === 'string') {
             identifier = identifier.trim();
+            if (/^KP_[0-9]$/.test(identifier)) return identifier.charAt(3);
+            if (identifier === 'KP_Divide') return '/';
+            if (identifier === 'KP_Subtract') return '-';
+            if (identifier === 'KP_Add') return '+';
+            if (identifier === 'KP_Decimal' || identifier === 'KP_Separator') return '.';
             if (named[identifier]) return named[identifier][shifted ? 1 : 0];
             if (identifier.slice(0, 2).toUpperCase() === 'U+') {
                 var hex = identifier.slice(2, 6);
@@ -58,6 +63,7 @@
             var letter = String.fromCharCode(code);
             return shifted ? letter : letter.toLowerCase();
         }
+        if (code >= 96 && code <= 105) return String.fromCharCode(48 + code - 96);
         if (code >= 48 && code <= 57) return shifted ? shiftedDigits[code - 48] : String.fromCharCode(code);
         if (keyCodes[code]) return keyCodes[code][shifted ? 1 : 0];
         return code === 32 ? ' ' : null;
@@ -162,6 +168,12 @@
         if (!keyboardReady()) return;
         var code = event.keyCode || event.which;
         if (code === 10009 || code === 27 || code === 13 || (code >= 37 && code <= 40) || (code >= 403 && code <= 406) || code === 447 || code === 448 || code === 449) return;
+        // Samsung maps keypad Multiply to the same native shortcut as `j`.
+        // YouTube has no compatible `*` search tile, so deliberately ignore it.
+        if (event.keyIdentifier === 'KP_Multiply' || code === 106) {
+            event.preventDefault(); event.stopImmediatePropagation();
+            return;
+        }
         if (code === 8 || code === 46 || event.keyIdentifier === 'U+0008' || event.keyIdentifier === 'Delete' || event.key === 'Delete') {
             event.preventDefault(); event.stopImmediatePropagation();
             if (event.type === 'keydown') virtualBackspace();

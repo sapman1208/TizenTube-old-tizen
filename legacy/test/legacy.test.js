@@ -13,19 +13,20 @@ const { createServer } = require('../service');
 test('Bluetooth keyboard routing only intercepts an open search keyboard and accepts Space', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../web/frame.js'), 'utf8');
     const keyboard = source.slice(0, source.indexOf('\n\n(function () {', 1));
-    const listeners = {}, presses = { letter: 0, space: 0, clean: 0, lettersMode: 0 };
+    const listeners = {}, presses = { letter: 0, digit: 0, space: 0, clean: 0, lettersMode: 0 };
     let searchOpen = false, page = 'letters';
     function key(text, attributes, click) {
         return { textContent: text, getAttribute(name) { return attributes[name] || ''; }, dispatchEvent(event) { if (event.type === 'click' && click) click(); } };
     }
     const letter = key('A', {}, () => { presses.letter++; });
+    const digit = key('1', {}, () => { presses.digit++; });
     const space = key('SPACE', {}, () => { presses.space++; });
     const lettersMode = key('ABC', { 'data-mode': 'letters' }, () => { presses.lettersMode++; page = 'letters'; });
     const numbersMode = key('&123', { 'data-mode': 'numbers' }, () => { page = 'numbers'; });
     const window = { addEventListener(type, handler) { listeners[type] = handler; } };
     const document = {
         querySelector(selector) { return searchOpen && (selector === 'ytlr-search-text-box' || selector === 'yt-keyboard-key') ? {} : null; },
-        querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? (page === 'letters' ? [letter, space, numbersMode] : [lettersMode]) : []; },
+        querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? (page === 'letters' ? [letter, space, numbersMode] : [lettersMode, digit]) : []; },
         activeElement: { dispatchEvent(event) { if (event._ttClean && event.key === '=') presses.clean++; } },
         createEvent() { return { initMouseEvent(type) { this.type = type; }, initEvent(type) { this.type = type; } }; }
     };
@@ -48,6 +49,14 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     listeners.keydown(letterFromNumbers);
     assert.equal(presses.lettersMode, 1, 'Letters switch from the number page only while Search is open');
     assert.equal(presses.letter, 2);
+    const keypadEvent = event('KP_1', 'KP_1');
+    listeners.keydown(keypadEvent);
+    assert.equal(keypadEvent.prevented, true);
+    assert.equal(presses.digit, 1, 'Numeric keypad digits use the visible YouTube number tile');
+    const multiplyEvent = event('KP_Multiply', 'KP_Multiply');
+    multiplyEvent.keyCode = multiplyEvent.which = 106;
+    listeners.keydown(multiplyEvent);
+    assert.equal(multiplyEvent.prevented, true, 'Numeric keypad Multiply must not become YouTube shortcut J');
     page = 'letters';
     const spaceEvent = event('Space', ' ');
     listeners.keydown(spaceEvent);

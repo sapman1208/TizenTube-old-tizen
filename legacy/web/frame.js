@@ -117,7 +117,7 @@
             // The space tile is whitespace-only; label() intentionally removes
             // whitespace for the other keyboard tiles. Some versions use a
             // blank icon, so also use the keyboard's semantic attributes.
-            if (character === ' ' && (/^\s+$/.test(text) || /(^|[^A-Z])SPACE([^A-Z]|$)/.test(details(keys[index])))) return keys[index];
+            if (character === ' ' && (label(keys[index]) === 'SPACE' || /^\s+$/.test(text) || /(^|[^A-Z])SPACE([^A-Z]|$)/.test(details(keys[index])))) return keys[index];
             if (label(keys[index]) === wanted) return keys[index];
         }
         return null;

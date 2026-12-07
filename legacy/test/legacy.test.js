@@ -19,7 +19,7 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
         return { textContent: text, getAttribute(name) { return attributes[name] || ''; }, dispatchEvent(event) { if (event.type === 'click' && click) click(); } };
     }
     const letter = key('A', {}, () => { presses.letter++; });
-    const space = key('', { 'aria-label': 'Space' }, () => { presses.space++; });
+    const space = key('SPACE', {}, () => { presses.space++; });
     const lettersMode = key('ABC', { 'data-mode': 'letters' }, () => { presses.lettersMode++; page = 'letters'; });
     const numbersMode = key('&123', { 'data-mode': 'numbers' }, () => { page = 'numbers'; });
     const window = { addEventListener(type, handler) { listeners[type] = handler; } };

@@ -12,7 +12,8 @@
         Space: [' ', ' '], exclam: ['!', '!'], at: ['@', '@'], numbersign: ['#', '#'],
         dollar: ['$', '$'], percent: ['%', '%'], ampersand: ['&', '&'], asterisk: ['*', '*'],
         parenleft: ['(', '('], parenright: [')', ')'], underscore: ['_', '_'], plus: ['+', '+'],
-        colon: [':', ':'], quotedbl: ['"', '"'], question: ['?', '?'], less: ['<', '<'], greater: ['>', '>']
+        colon: [':', ':'], quotedbl: ['"', '"'], question: ['?', '?'], less: ['<', '<'], greater: ['>', '>'],
+        equal: ['=', '='], asciicircum: ['^', '^'], braceleft: ['{', '{'], braceright: ['}', '}']
     };
     var shiftedDigits = [')', '!', '@', '#', '$', '%', '^', '&', '*', '('];
     var keyCodes = {
@@ -69,6 +70,17 @@
         }
         mouse('mousedown'); mouse('mouseup'); mouse('click');
     }
+    function emitClean(character) {
+        var target = document.activeElement || document.querySelector('yt-keyboard-key');
+        if (!target) return;
+        var code = characterKeyCodes[character] || (character.length === 1 ? character.toUpperCase().charCodeAt(0) : 0);
+        var event = document.createEvent('Event');
+        event.initEvent('keydown', true, true);
+        event._ttClean = true;
+        event.key = character; event.keyIdentifier = character;
+        event.keyCode = code; event.which = code;
+        target.dispatchEvent(event);
+    }
     function label(element) { return (element.textContent || '').replace(/\s+/g, '').toUpperCase(); }
     function virtualKey(character) {
         var wanted = String(character).toUpperCase();
@@ -96,7 +108,10 @@
         var key = virtualKey(character);
         if (key) { press(key); setTimeout(process, 25); return; }
         // Do not guess the language or layout-specific keyboard-mode control.
-        // Users can switch a localized virtual keyboard with the remote.
+        // Users can switch a localized virtual keyboard with the remote. For
+        // symbols absent from the visible layout, let YouTube handle a clean
+        // synthetic key event rather than silently dropping the character.
+        emitClean(character);
         setTimeout(process, 25);
     }
     function enqueue(character) { queue.push(character); if (!busy) { busy = true; process(); } }
@@ -108,6 +123,7 @@
         }
     }
     function handle(event) {
+        if (event._ttClean) return;
         // Outside an already-open search keyboard, every key must retain its
         // normal YouTube/remote behavior (seeking, overlays and diagnostics).
         if (!keyboardReady()) return;

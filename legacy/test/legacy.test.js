@@ -13,7 +13,7 @@ const { createServer } = require('../service');
 test('Bluetooth keyboard routing only intercepts an open search keyboard and accepts Space', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../web/frame.js'), 'utf8');
     const keyboard = source.slice(0, source.indexOf('\n\n(function () {', 1));
-    const listeners = {}, presses = { letter: 0, space: 0 };
+    const listeners = {}, presses = { letter: 0, space: 0, clean: 0 };
     const letter = { textContent: 'A', dispatchEvent(event) { if (event.type === 'click') presses.letter++; } };
     const space = { textContent: ' ', dispatchEvent(event) { if (event.type === 'click') presses.space++; } };
     let searchOpen = false;
@@ -21,7 +21,8 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     const document = {
         querySelector(selector) { return searchOpen && (selector === 'ytlr-search-text-box' || selector === 'yt-keyboard-key') ? {} : null; },
         querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? [letter, space] : []; },
-        createEvent() { return { initMouseEvent(type) { this.type = type; } }; }
+        activeElement: { dispatchEvent(event) { if (event._ttClean && event.key === '=') presses.clean++; } },
+        createEvent() { return { initMouseEvent(type) { this.type = type; }, initEvent(type) { this.type = type; } }; }
     };
     vm.runInNewContext(keyboard, { window, document, setTimeout(fn) { fn(); return 0; } });
     function event(identifier, key) {
@@ -41,6 +42,10 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     listeners.keydown(spaceEvent);
     assert.equal(spaceEvent.prevented, true);
     assert.equal(presses.space, 1, 'Whitespace-only virtual Space key must be selectable');
+    const equalsEvent = event('equal', 'equal');
+    listeners.keydown(equalsEvent);
+    assert.equal(equalsEvent.prevented, true);
+    assert.equal(presses.clean, 1, 'Missing visible symbols are passed to YouTube once without recapturing the event');
 });
 
 test('legacy constructor helper uses native copying for full byte views and retains generic copies', async () => {

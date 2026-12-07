@@ -13,7 +13,7 @@ const { createServer } = require('../service');
 test('Bluetooth keyboard routing only intercepts an open search keyboard and accepts Space', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../web/frame.js'), 'utf8');
     const keyboard = source.slice(0, source.indexOf('\n\n(function () {', 1));
-    const listeners = {}, presses = { letter: 0, digit: 0, space: 0, clean: 0, lettersMode: 0 };
+    const listeners = {}, presses = { letter: 0, digit: 0, space: 0, clean: [], lettersMode: 0 };
     let searchOpen = false, page = 'letters';
     function key(text, attributes, click) {
         return { textContent: text, getAttribute(name) { return attributes[name] || ''; }, dispatchEvent(event) { if (event.type === 'click' && click) click(); } };
@@ -27,7 +27,7 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     const document = {
         querySelector(selector) { return searchOpen && (selector === 'ytlr-search-text-box' || selector === 'yt-keyboard-key') ? {} : null; },
         querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? (page === 'letters' ? [letter, space, numbersMode] : [lettersMode, digit]) : []; },
-        activeElement: { dispatchEvent(event) { if (event._ttClean && event.key === '=') presses.clean++; } },
+        activeElement: { dispatchEvent(event) { if (event._ttClean) presses.clean.push(event); } },
         createEvent() { return { initMouseEvent(type) { this.type = type; }, initEvent(type) { this.type = type; } }; }
     };
     vm.runInNewContext(keyboard, { window, document, setTimeout(fn) { fn(); return 0; } });
@@ -65,7 +65,17 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     const equalsEvent = event('equal', 'equal');
     listeners.keydown(equalsEvent);
     assert.equal(equalsEvent.prevented, true);
-    assert.equal(presses.clean, 1, 'Missing visible symbols are passed to YouTube once without recapturing the event');
+    assert.equal(presses.clean.length, 1, 'Missing visible symbols are passed to YouTube once without recapturing the event');
+    assert.equal(presses.clean[0].key, '=');
+    page = 'numbers';
+    const caretEvent = event('asciicircum', '6');
+    caretEvent.keyCode = caretEvent.which = 54; caretEvent.shiftKey = true;
+    listeners.keydown(caretEvent);
+    const caret = presses.clean[1];
+    assert.equal(caret.key, '6');
+    assert.equal(caret.keyIdentifier, 'asciicircum');
+    assert.equal(caret.keyCode, 54);
+    assert.equal(caret.shiftKey, true, 'Caret fallback matches the TV’s shifted-6 event');
 });
 
 test('legacy constructor helper uses native copying for full byte views and retains generic copies', async () => {

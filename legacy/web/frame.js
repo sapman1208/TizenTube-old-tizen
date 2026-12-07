@@ -27,6 +27,11 @@
         '`': 192, '~': 192, '[': 219, '{': 219, '\\': 220, '|': 220,
         ']': 221, '}': 221, "'": 222, '"': 222, ' ': 32
     };
+    var syntheticKeys = {
+        '^': { code: 54, identifier: 'asciicircum', key: '6', shift: true },
+        '{': { code: 219, identifier: 'braceleft', key: 'braceleft', shift: true },
+        '}': { code: 221, identifier: 'braceright', key: 'braceright', shift: true }
+    };
     var pendingSix = 0;
 
     function goYouTubeHome() {
@@ -110,12 +115,15 @@
     function emitClean(character) {
         var target = document.activeElement || document.querySelector('yt-keyboard-key');
         if (!target) return;
-        var code = characterKeyCodes[character] || (character.length === 1 ? character.toUpperCase().charCodeAt(0) : 0);
+        var spec = syntheticKeys[character];
+        var code = spec ? spec.code : (characterKeyCodes[character] || (character.length === 1 ? character.toUpperCase().charCodeAt(0) : 0));
         var event = document.createEvent('Event');
         event.initEvent('keydown', true, true);
         event._ttClean = true;
-        event.key = character; event.keyIdentifier = character;
+        event.key = spec ? spec.key : character;
+        event.keyIdentifier = spec ? spec.identifier : character;
         event.keyCode = code; event.which = code;
+        if (spec && spec.shift) event.shiftKey = true;
         target.dispatchEvent(event);
     }
     function label(element) { return (element.textContent || '').replace(/\s+/g, '').toUpperCase(); }

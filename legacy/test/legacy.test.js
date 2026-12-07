@@ -13,14 +13,19 @@ const { createServer } = require('../service');
 test('Bluetooth keyboard routing only intercepts an open search keyboard and accepts Space', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../web/frame.js'), 'utf8');
     const keyboard = source.slice(0, source.indexOf('\n\n(function () {', 1));
-    const listeners = {}, presses = { letter: 0, space: 0, clean: 0 };
-    const letter = { textContent: 'A', dispatchEvent(event) { if (event.type === 'click') presses.letter++; } };
-    const space = { textContent: ' ', dispatchEvent(event) { if (event.type === 'click') presses.space++; } };
-    let searchOpen = false;
+    const listeners = {}, presses = { letter: 0, space: 0, clean: 0, lettersMode: 0 };
+    let searchOpen = false, page = 'letters';
+    function key(text, attributes, click) {
+        return { textContent: text, getAttribute(name) { return attributes[name] || ''; }, dispatchEvent(event) { if (event.type === 'click' && click) click(); } };
+    }
+    const letter = key('A', {}, () => { presses.letter++; });
+    const space = key('', { 'aria-label': 'Space' }, () => { presses.space++; });
+    const lettersMode = key('ABC', { 'data-mode': 'letters' }, () => { presses.lettersMode++; page = 'letters'; });
+    const numbersMode = key('&123', { 'data-mode': 'numbers' }, () => { page = 'numbers'; });
     const window = { addEventListener(type, handler) { listeners[type] = handler; } };
     const document = {
         querySelector(selector) { return searchOpen && (selector === 'ytlr-search-text-box' || selector === 'yt-keyboard-key') ? {} : null; },
-        querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? [letter, space] : []; },
+        querySelectorAll(selector) { return selector === 'yt-keyboard-key' && searchOpen ? (page === 'letters' ? [letter, space, numbersMode] : [lettersMode]) : []; },
         activeElement: { dispatchEvent(event) { if (event._ttClean && event.key === '=') presses.clean++; } },
         createEvent() { return { initMouseEvent(type) { this.type = type; }, initEvent(type) { this.type = type; } }; }
     };
@@ -38,6 +43,12 @@ test('Bluetooth keyboard routing only intercepts an open search keyboard and acc
     listeners.keydown(letterEvent);
     assert.equal(letterEvent.prevented, true);
     assert.equal(presses.letter, 1);
+    page = 'numbers';
+    const letterFromNumbers = event('U+0061', 'a');
+    listeners.keydown(letterFromNumbers);
+    assert.equal(presses.lettersMode, 1, 'Letters switch from the number page only while Search is open');
+    assert.equal(presses.letter, 2);
+    page = 'letters';
     const spaceEvent = event('Space', ' ');
     listeners.keydown(spaceEvent);
     assert.equal(spaceEvent.prevented, true);

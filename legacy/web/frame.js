@@ -82,15 +82,31 @@
         target.dispatchEvent(event);
     }
     function label(element) { return (element.textContent || '').replace(/\s+/g, '').toUpperCase(); }
+    function details(element) {
+        if (!element || !element.getAttribute) return '';
+        return ((element.getAttribute('aria-label') || '') + ' ' + (element.getAttribute('title') || '') + ' ' +
+            (element.getAttribute('data-key') || '') + ' ' + (element.getAttribute('data-mode') || '')).toUpperCase();
+    }
     function virtualKey(character) {
         var wanted = String(character).toUpperCase();
         var keys = document.querySelectorAll('yt-keyboard-key');
         for (var index = 0; index < keys.length; index++) {
             var text = keys[index].textContent || '';
             // The space tile is whitespace-only; label() intentionally removes
-            // whitespace for the other keyboard tiles.
-            if (character === ' ' && /^\s+$/.test(text)) return keys[index];
+            // whitespace for the other keyboard tiles. Some versions use a
+            // blank icon, so also use the keyboard's semantic attributes.
+            if (character === ' ' && (/^\s+$/.test(text) || /(^|[^A-Z])SPACE([^A-Z]|$)/.test(details(keys[index])))) return keys[index];
             if (label(keys[index]) === wanted) return keys[index];
+        }
+        return null;
+    }
+    function modeKey(wantLetters) {
+        var keys = document.querySelectorAll('yt-keyboard-key');
+        for (var index = 0; index < keys.length; index++) {
+            var text = label(keys[index]), meta = details(keys[index]);
+            if (wantLetters) {
+                if (text === 'ABC' || text === 'ABCD' || /(^|[^A-Z])(ABC|LETTERS|ALPHABET)([^A-Z]|$)/.test(meta)) return keys[index];
+            } else if (text === '123' || text === '&123' || /(^|[^A-Z])(123|NUMBER|SYMBOL)([^A-Z]|$)/.test(meta)) return keys[index];
         }
         return null;
     }
@@ -107,10 +123,20 @@
         var character = queue.shift();
         var key = virtualKey(character);
         if (key) { press(key); setTimeout(process, 25); return; }
-        // Do not guess the language or layout-specific keyboard-mode control.
-        // Users can switch a localized virtual keyboard with the remote. For
-        // symbols absent from the visible layout, let YouTube handle a clean
-        // synthetic key event rather than silently dropping the character.
+        // Switch only while Search is already open. Prefer semantic attributes
+        // and retain the visible English labels used by legacy YouTube TV.
+        var switchKey = modeKey(/^[A-Za-z]$/.test(character));
+        if (switchKey) {
+            press(switchKey);
+            setTimeout(function () {
+                var switched = virtualKey(character);
+                if (switched) press(switched); else emitClean(character);
+                setTimeout(process, 50);
+            }, 100);
+            return;
+        }
+        // Symbols absent from all visible layouts are passed to YouTube once
+        // rather than silently dropping the character.
         emitClean(character);
         setTimeout(process, 25);
     }
